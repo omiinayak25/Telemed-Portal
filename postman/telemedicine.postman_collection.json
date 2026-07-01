@@ -1,0 +1,165 @@
+{
+  "info": {
+    "name": "Telemedicine Platform API",
+    "description": "MediConnect API (v1). Set {{baseUrl}}. Run 'Auth / Login' first to capture {{accessToken}} and {{refreshToken}} automatically.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000/api/v1" },
+    { "key": "accessToken", "value": "" },
+    { "key": "refreshToken", "value": "" },
+    { "key": "doctorProfileId", "value": "" },
+    { "key": "appointmentId", "value": "" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        { "name": "Liveness", "request": { "method": "GET", "url": "{{baseUrl}}/health" } },
+        { "name": "Readiness", "request": { "method": "GET", "url": "{{baseUrl}}/health/ready" } }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/register",
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"new.user@test.com\",\n  \"password\": \"Password123\",\n  \"firstName\": \"New\",\n  \"lastName\": \"User\",\n  \"role\": \"PATIENT\"\n}" }
+          }
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const d = pm.response.json().data;",
+                  "if (d) {",
+                  "  pm.collectionVariables.set('accessToken', d.accessToken);",
+                  "  pm.collectionVariables.set('refreshToken', d.refreshToken);",
+                  "}",
+                  "pm.test('login ok', () => pm.response.code === 201 || pm.response.code === 200);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/login",
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"patient1@test.com\",\n  \"password\": \"patient123\"\n}" }
+          }
+        },
+        {
+          "name": "Refresh",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/refresh",
+            "body": { "mode": "raw", "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}" }
+          }
+        },
+        { "name": "Profile", "request": { "method": "GET", "url": "{{baseUrl}}/auth/profile" } },
+        {
+          "name": "Request Password Reset",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/request-password-reset",
+            "body": { "mode": "raw", "raw": "{ \"email\": \"patient1@test.com\" }" }
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/logout",
+            "body": { "mode": "raw", "raw": "{ \"refreshToken\": \"{{refreshToken}}\" }" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Doctors",
+      "item": [
+        { "name": "List (paginated)", "request": { "method": "GET", "url": "{{baseUrl}}/doctors?page=1&limit=20" } },
+        { "name": "Specializations", "request": { "method": "GET", "url": "{{baseUrl}}/doctors/specializations" } },
+        { "name": "Detail", "request": { "method": "GET", "url": "{{baseUrl}}/doctors/{{doctorProfileId}}" } }
+      ]
+    },
+    {
+      "name": "Appointments",
+      "item": [
+        {
+          "name": "Book (Patient)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/appointments",
+            "body": { "mode": "raw", "raw": "{\n  \"doctorId\": \"<doctor-user-id>\",\n  \"date\": \"2026-07-06\",\n  \"time\": \"10:00\",\n  \"notes\": \"Chest pain\"\n}" }
+          }
+        },
+        { "name": "My (Patient)", "request": { "method": "GET", "url": "{{baseUrl}}/appointments/my/patient" } },
+        { "name": "My (Doctor)", "request": { "method": "GET", "url": "{{baseUrl}}/appointments/my/doctor" } },
+        {
+          "name": "Update Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/appointments/{{appointmentId}}/status",
+            "body": { "mode": "raw", "raw": "{ \"status\": \"CONFIRMED\" }" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Prescriptions",
+      "item": [
+        { "name": "My (Patient)", "request": { "method": "GET", "url": "{{baseUrl}}/prescriptions/my" } },
+        { "name": "By Appointment", "request": { "method": "GET", "url": "{{baseUrl}}/prescriptions/appointment/{{appointmentId}}" } }
+      ]
+    },
+    {
+      "name": "Payments",
+      "item": [
+        {
+          "name": "Create Intent",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/payments/create-intent",
+            "body": { "mode": "raw", "raw": "{ \"appointmentId\": \"{{appointmentId}}\", \"amount\": 500 }" }
+          }
+        },
+        { "name": "My Payments", "request": { "method": "GET", "url": "{{baseUrl}}/payments/my" } }
+      ]
+    },
+    {
+      "name": "Notifications",
+      "item": [
+        { "name": "List", "request": { "method": "GET", "url": "{{baseUrl}}/notifications" } },
+        { "name": "Unread Count", "request": { "method": "GET", "url": "{{baseUrl}}/notifications/unread-count" } },
+        { "name": "Mark All Read", "request": { "method": "PATCH", "url": "{{baseUrl}}/notifications/read-all" } }
+      ]
+    },
+    {
+      "name": "Admin",
+      "item": [
+        { "name": "Dashboard", "request": { "method": "GET", "url": "{{baseUrl}}/admin/dashboard" } },
+        { "name": "Pending Doctors", "request": { "method": "GET", "url": "{{baseUrl}}/admin/doctors/pending" } },
+        { "name": "Users (paginated)", "request": { "method": "GET", "url": "{{baseUrl}}/admin/users?page=1&limit=20" } },
+        { "name": "Payments", "request": { "method": "GET", "url": "{{baseUrl}}/admin/payments" } }
+      ]
+    }
+  ]
+}

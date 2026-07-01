@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+/* Enable class-based dark mode (toggled by ThemeContext on <html class="dark">). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+body {
+  margin: 0;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+#root {
+  min-height: 100vh;
+}

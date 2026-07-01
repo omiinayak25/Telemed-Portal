@@ -1,0 +1,58 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: telemedicine_db
+    ports:
+      - '5432:5432'
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d telemedicine_db']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./telemedicine-backend
+    environment:
+      NODE_ENV: production
+      PORT: '3000'
+      DATABASE_URL: 'postgresql://postgres:postgres@db:5432/telemedicine_db?schema=public'
+      JWT_SECRET: 'change-me-in-production-to-a-long-random-secret'
+      JWT_ACCESS_TTL: '15m'
+      JWT_REFRESH_TTL_DAYS: '7'
+      CORS_ORIGINS: 'http://localhost:8080'
+      FRONTEND_URL: 'http://localhost:8080'
+      LOG_LEVEL: 'log'
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - '3000:3000'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "require('http').get('http://localhost:3000/api/v1/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  frontend:
+    build:
+      context: ./telemedicine-frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - '8080:80'
+
+volumes:
+  db_data:

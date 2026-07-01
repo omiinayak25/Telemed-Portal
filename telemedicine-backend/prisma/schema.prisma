@@ -1,0 +1,267 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  PATIENT
+  DOCTOR
+  ADMIN
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum NotificationType {
+  APPOINTMENT
+  PAYMENT
+  PRESCRIPTION
+  GENERAL
+}
+
+enum TokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  password      String
+  firstName     String
+  lastName      String
+  phone         String?
+  avatar        String?
+  role          Role      @default(PATIENT)
+  isActive      Boolean   @default(true)
+  emailVerified Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime? // soft delete
+
+  doctorProfile       DoctorProfile?
+  patientAppointments Appointment[]       @relation("PatientAppointments")
+  doctorAppointments  Appointment[]       @relation("DoctorAppointments")
+  sentMessages        ChatMessage[]       @relation("SentMessages")
+  receivedMessages    ChatMessage[]       @relation("ReceivedMessages")
+  notifications       Notification[]
+  medicalRecords      MedicalRecord[]
+  payments            Payment[]
+  refreshTokens       RefreshToken[]
+  verificationTokens  VerificationToken[]
+
+  @@index([role])
+  @@index([deletedAt])
+  @@map("users")
+}
+
+model DoctorProfile {
+  id             String    @id @default(uuid())
+  userId         String    @unique
+  specialization String
+  experience     Int
+  qualification  String
+  bio            String?
+  fee            Float
+  isApproved     Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime? // soft delete (doctor rejection)
+
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  availabilities Availability[]
+
+  @@index([specialization])
+  @@index([isApproved])
+  @@index([deletedAt])
+  @@map("doctor_profiles")
+}
+
+model Availability {
+  id              String @id @default(uuid())
+  doctorProfileId String
+  day             String // MONDAY, TUESDAY, etc.
+  startTime       String // "09:00"
+  endTime         String // "17:00"
+
+  doctorProfile DoctorProfile @relation(fields: [doctorProfileId], references: [id], onDelete: Cascade)
+
+  @@unique([doctorProfileId, day])
+  @@map("availabilities")
+}
+
+model Appointment {
+  id          String            @id @default(uuid())
+  patientId   String
+  doctorId    String
+  date        DateTime
+  time        String
+  status      AppointmentStatus @default(PENDING)
+  meetingLink String?
+  notes       String?
+  createdBy   String? // audit
+  updatedBy   String? // audit
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  deletedAt   DateTime? // soft delete
+
+  patient      User          @relation("PatientAppointments", fields: [patientId], references: [id])
+  doctor       User          @relation("DoctorAppointments", fields: [doctorId], references: [id])
+  prescription Prescription?
+  payment      Payment?
+  messages     ChatMessage[]
+
+  @@index([patientId])
+  @@index([doctorId])
+  @@index([status])
+  @@index([date])
+  @@map("appointments")
+}
+
+model Prescription {
+  id            String    @id @default(uuid())
+  appointmentId String    @unique
+  diagnosis     String
+  medicines     Json // Array of { name, dosage, duration, instructions }
+  notes         String?
+  pdfUrl        String?
+  createdBy     String? // audit (doctor id)
+  createdAt     DateTime  @default(now())
+  deletedAt     DateTime? // soft delete
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id])
+
+  @@map("prescriptions")
+}
+
+model Payment {
+  id             String        @id @default(uuid())
+  appointmentId  String        @unique
+  userId         String
+  amount         Float
+  status         PaymentStatus @default(PENDING)
+  transactionId  String?
+  idempotencyKey String?       @unique
+  method         String?
+  refundId       String?
+  refundedAt     DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id])
+  user        User        @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([status])
+  @@map("payments")
+}
+
+model ChatMessage {
+  id            String   @id @default(uuid())
+  senderId      String
+  receiverId    String
+  appointmentId String?
+  message       String
+  isRead        Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  sender      User         @relation("SentMessages", fields: [senderId], references: [id])
+  receiver    User         @relation("ReceivedMessages", fields: [receiverId], references: [id])
+  appointment Appointment? @relation(fields: [appointmentId], references: [id])
+
+  @@index([senderId, receiverId])
+  @@index([appointmentId])
+  @@map("chat_messages")
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  title     String
+  message   String
+  type      NotificationType @default(GENERAL)
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+model MedicalRecord {
+  id          String    @id @default(uuid())
+  patientId   String
+  type        String // LAB_REPORT, X_RAY, PRESCRIPTION, etc.
+  fileUrl     String
+  description String?
+  createdAt   DateTime  @default(now())
+  deletedAt   DateTime?
+
+  patient User @relation(fields: [patientId], references: [id])
+
+  @@index([patientId])
+  @@map("medical_records")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  userAgent String?
+  ip        String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model VerificationToken {
+  id        String    @id @default(uuid())
+  userId    String
+  token     String    @unique
+  type      TokenType
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@map("verification_tokens")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  metadata  Json?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([entity, entityId])
+  @@map("audit_logs")
+}
