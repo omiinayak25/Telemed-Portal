@@ -6,11 +6,13 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Role } from '@prisma/client';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import Stripe from 'stripe';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
-import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../../shared/audit/audit.service';
 import { CreatePaymentDto } from './dto/create-payment.dto';
+import { PaymentCompletedEvent } from './domain/events/payment-completed.event';
+import { PaymentRefundedEvent } from './domain/events/payment-refunded.event';
 import { DomainException } from '../../shared/errors/domain.exception';
 import { ErrorCode } from '../../shared/errors/error-codes';
 import { AuthenticatedUser } from '../../shared/types/authenticated-user';
@@ -24,8 +26,8 @@ export class PaymentsService {
   constructor(
     private prisma: PrismaService,
     private configService: ConfigService,
-    private notifications: NotificationsService,
     private audit: AuditService,
+    private events: EventEmitter2,
   ) {
     const stripeKey = this.configService.get<string>('STRIPE_SECRET_KEY') ?? '';
     // Only use real Stripe when a genuine key is configured (not the placeholder).
@@ -154,11 +156,9 @@ export class PaymentsService {
       entityId: payment.id,
       metadata: { amount: payment.amount },
     });
-    await this.notifications.create(
-      userId,
-      'Payment successful',
-      `Your payment of $${payment.amount} was successful.`,
-      'PAYMENT',
+    this.events.emit(
+      PaymentCompletedEvent.EVENT,
+      new PaymentCompletedEvent(payment.id, userId, payment.amount),
     );
 
     return updated;
@@ -251,11 +251,9 @@ export class PaymentsService {
       entityId: payment.id,
       metadata: { amount: payment.amount, refundId },
     });
-    await this.notifications.create(
-      payment.userId,
-      'Payment refunded',
-      `Your payment of $${payment.amount} has been refunded.`,
-      'PAYMENT',
+    this.events.emit(
+      PaymentRefundedEvent.EVENT,
+      new PaymentRefundedEvent(payment.id, payment.userId, payment.amount),
     );
 
     return updated;

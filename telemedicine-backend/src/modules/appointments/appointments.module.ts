@@ -1,10 +1,11 @@
 import { Module } from '@nestjs/common';
 import { AppointmentsService } from './appointments.service';
 import { AppointmentsController } from './appointments.controller';
-import { NotificationsModule } from '../notifications/notifications.module';
 
+// Side-effects (notifications) are decoupled via the global in-process event
+// bus (EventEmitterModule, registered in AppModule) — no direct dependency on
+// the notifications module.
 @Module({
-  imports: [NotificationsModule],
   controllers: [AppointmentsController],
   providers: [AppointmentsService],
   exports: [AppointmentsService],

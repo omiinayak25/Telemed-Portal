@@ -1,17 +1,19 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, Role } from '@prisma/client';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
-import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../../shared/audit/audit.service';
 import { PaginationQueryDto } from '../../shared/dto/pagination-query.dto';
 import { paginated } from '../../shared/dto/paginated-result';
+import { DoctorApprovedEvent } from './domain/events/doctor-approved.event';
+import { DoctorRejectedEvent } from './domain/events/doctor-rejected.event';
 
 @Injectable()
 export class AdminService {
   constructor(
     private prisma: PrismaService,
-    private notifications: NotificationsService,
     private audit: AuditService,
+    private events: EventEmitter2,
   ) {}
 
   async getDashboardStats() {
@@ -92,11 +94,9 @@ export class AdminService {
       entity: 'DoctorProfile',
       entityId: profileId,
     });
-    await this.notifications.create(
-      profile.userId,
-      'Profile approved',
-      'Congratulations! Your doctor profile has been approved. You can now receive appointments.',
-      'GENERAL',
+    this.events.emit(
+      DoctorApprovedEvent.EVENT,
+      new DoctorApprovedEvent(profileId, profile.userId, actorId),
     );
 
     return updated;
@@ -120,11 +120,9 @@ export class AdminService {
       entity: 'DoctorProfile',
       entityId: profileId,
     });
-    await this.notifications.create(
-      profile.userId,
-      'Profile rejected',
-      'Your doctor profile application was not approved. Please contact support for details.',
-      'GENERAL',
+    this.events.emit(
+      DoctorRejectedEvent.EVENT,
+      new DoctorRejectedEvent(profileId, profile.userId, actorId),
     );
 
     return { id: updated.id, rejected: true };

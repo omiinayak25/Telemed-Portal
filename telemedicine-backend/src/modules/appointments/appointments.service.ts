@@ -4,11 +4,13 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { AppointmentStatus, Prisma, Role } from '@prisma/client';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
-import { NotificationsService } from '../notifications/notifications.service';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
 import { canTransition } from './appointment-status';
+import { AppointmentCreatedEvent } from './domain/events/appointment-created.event';
+import { AppointmentStatusChangedEvent } from './domain/events/appointment-status-changed.event';
 import { DomainException } from '../../shared/errors/domain.exception';
 import { ErrorCode } from '../../shared/errors/error-codes';
 import { WEEK_DAYS } from '../../shared/constants/app.constants';
@@ -20,7 +22,7 @@ import { AuthenticatedUser } from '../../shared/types/authenticated-user';
 export class AppointmentsService {
   constructor(
     private prisma: PrismaService,
-    private notifications: NotificationsService,
+    private events: EventEmitter2,
   ) {}
 
   async create(patientId: string, dto: CreateAppointmentDto) {
@@ -66,11 +68,16 @@ export class AppointmentsService {
         },
       });
 
-      await this.notifications.create(
-        dto.doctorId,
-        'New appointment booked',
-        `${appointment.patient.firstName} ${appointment.patient.lastName} booked an appointment on ${new Date(dto.date).toDateString()} at ${dto.time}.`,
-        'APPOINTMENT',
+      this.events.emit(
+        AppointmentCreatedEvent.EVENT,
+        new AppointmentCreatedEvent(
+          appointment.id,
+          dto.doctorId,
+          patientId,
+          `${appointment.patient.firstName} ${appointment.patient.lastName}`,
+          new Date(dto.date),
+          dto.time,
+        ),
       );
 
       return appointment;
@@ -198,16 +205,16 @@ export class AppointmentsService {
       data: { status, updatedBy: user.id },
     });
 
-    // Notify the counterparty about the status change.
-    const recipientId =
-      user.id === appointment.patientId
-        ? appointment.doctorId
-        : appointment.patientId;
-    await this.notifications.create(
-      recipientId,
-      `Appointment ${status.toLowerCase()}`,
-      `An appointment was marked ${status}.`,
-      'APPOINTMENT',
+    // Notify the counterparty about the status change (via domain event).
+    this.events.emit(
+      AppointmentStatusChangedEvent.EVENT,
+      new AppointmentStatusChangedEvent(
+        id,
+        status,
+        user.id,
+        appointment.patientId,
+        appointment.doctorId,
+      ),
     );
 
     return updated;

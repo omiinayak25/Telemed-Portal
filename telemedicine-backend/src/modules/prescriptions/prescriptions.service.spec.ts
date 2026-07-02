@@ -4,13 +4,13 @@ import { Role } from '@prisma/client';
 
 describe('PrescriptionsService authorization (IDOR protection)', () => {
   let prisma: any;
-  let notifications: any;
+  let events: any;
   let service: PrescriptionsService;
 
   beforeEach(() => {
     prisma = { prescription: { findFirst: jest.fn() } };
-    notifications = { create: jest.fn() };
-    service = new PrescriptionsService(prisma, notifications);
+    events = { emit: jest.fn() };
+    service = new PrescriptionsService(prisma, events);
     prisma.prescription.findFirst.mockResolvedValue({
       id: 'rx1',
       appointment: { patientId: 'p1', doctorId: 'd1' },

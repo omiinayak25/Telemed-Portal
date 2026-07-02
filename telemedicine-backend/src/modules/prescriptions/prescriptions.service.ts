@@ -5,9 +5,10 @@ import {
 } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import { Role } from '@prisma/client';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
-import { NotificationsService } from '../notifications/notifications.service';
 import { CreatePrescriptionDto } from './dto/create-prescription.dto';
+import { PrescriptionIssuedEvent } from './domain/events/prescription-issued.event';
 import { DomainException } from '../../shared/errors/domain.exception';
 import { ErrorCode } from '../../shared/errors/error-codes';
 import { AuthenticatedUser } from '../../shared/types/authenticated-user';
@@ -23,7 +24,7 @@ interface Medicine {
 export class PrescriptionsService {
   constructor(
     private prisma: PrismaService,
-    private notifications: NotificationsService,
+    private events: EventEmitter2,
   ) {}
 
   async create(doctorId: string, dto: CreatePrescriptionDto) {
@@ -67,11 +68,14 @@ export class PrescriptionsService {
       },
     });
 
-    await this.notifications.create(
-      appointment.patientId,
-      'New prescription available',
-      `A prescription (${dto.diagnosis}) has been issued for your appointment.`,
-      'PRESCRIPTION',
+    this.events.emit(
+      PrescriptionIssuedEvent.EVENT,
+      new PrescriptionIssuedEvent(
+        prescription.id,
+        dto.appointmentId,
+        appointment.patientId,
+        dto.diagnosis,
+      ),
     );
 
     return prescription;
