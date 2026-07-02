@@ -64,7 +64,7 @@ describe('AuthService', () => {
     it('rejects an unknown user with INVALID_CREDENTIALS', async () => {
       prisma.user.findUnique.mockResolvedValue(null);
       await expect(
-        service.login({ email: 'no@one.com', password: 'password123' } as any),
+        service.login({ email: 'no@one.com', password: 'password123' }),
       ).rejects.toMatchObject({ errorCode: 'INVALID_CREDENTIALS' });
     });
   });

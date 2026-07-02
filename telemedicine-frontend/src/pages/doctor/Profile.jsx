@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { createDoctorProfile } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import toast from 'react-hot-toast';
@@ -6,26 +6,16 @@ import { FiSave } from 'react-icons/fi';
 
 const DoctorProfile = () => {
   const { user } = useAuth();
-  const [form, setForm] = useState({
-    specialization: '',
-    experience: '',
-    qualification: '',
-    bio: '',
-    fee: '',
-  });
+  // ProtectedRoute guarantees `user` is loaded before this screen mounts, so we
+  // derive the initial form from it lazily (no sync setState in an effect).
+  const [form, setForm] = useState(() => ({
+    specialization: user?.doctorProfile?.specialization || '',
+    experience: user?.doctorProfile?.experience || '',
+    qualification: user?.doctorProfile?.qualification || '',
+    bio: user?.doctorProfile?.bio || '',
+    fee: user?.doctorProfile?.fee || '',
+  }));
   const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (user?.doctorProfile) {
-      setForm({
-        specialization: user.doctorProfile.specialization || '',
-        experience: user.doctorProfile.experience || '',
-        qualification: user.doctorProfile.qualification || '',
-        bio: user.doctorProfile.bio || '',
-        fee: user.doctorProfile.fee || '',
-      });
-    }
-  }, [user]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { getDoctorAppointments, updateAppointmentStatus, createPrescription } from '../../services/api';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import toast from 'react-hot-toast';
@@ -16,11 +16,7 @@ const DoctorAppointments = () => {
     medicines: [{ name: '', dosage: '', duration: '', instructions: '' }],
   });
 
-  useEffect(() => {
-    fetchAppointments();
-  }, []);
-
-  const fetchAppointments = async () => {
+  const fetchAppointments = useCallback(async () => {
     try {
       const { data } = await getDoctorAppointments();
       setAppointments(data);
@@ -29,7 +25,13 @@ const DoctorAppointments = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    // Intentional on-mount load; the fetch setStates asynchronously (after await).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchAppointments();
+  }, [fetchAppointments]);
 
   const handleStatusChange = async (id, status) => {
     try {

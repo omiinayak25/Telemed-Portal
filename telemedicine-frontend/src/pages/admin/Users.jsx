@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { getAllUsers, toggleUserStatus } from '../../services/api';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import toast from 'react-hot-toast';
@@ -9,13 +9,7 @@ const AdminUsers = () => {
   const [loading, setLoading] = useState(true);
   const [roleFilter, setRoleFilter] = useState('');
 
-  useEffect(() => {
-    fetchUsers();
-    // fetchUsers is stable for this screen; re-run only when the filter changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roleFilter]);
-
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     try {
       const { data } = await getAllUsers(roleFilter || undefined);
       setUsers(data);
@@ -24,7 +18,13 @@ const AdminUsers = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [roleFilter]);
+
+  useEffect(() => {
+    // Intentional on-mount / filter-change load; setStates asynchronously.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchUsers();
+  }, [fetchUsers]);
 
   const handleToggle = async (id) => {
     try {

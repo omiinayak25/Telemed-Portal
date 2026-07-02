@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { getPendingDoctors, approveDoctor, rejectDoctor } from '../../services/api';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import toast from 'react-hot-toast';
@@ -9,11 +9,7 @@ const DoctorApprovals = () => {
   const [doctors, setDoctors] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchDoctors();
-  }, []);
-
-  const fetchDoctors = async () => {
+  const fetchDoctors = useCallback(async () => {
     try {
       const { data } = await getPendingDoctors();
       setDoctors(data);
@@ -22,7 +18,13 @@ const DoctorApprovals = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    // Intentional on-mount load; the fetch setStates asynchronously (after await).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchDoctors();
+  }, [fetchDoctors]);
 
   const handleApprove = async (id) => {
     try {

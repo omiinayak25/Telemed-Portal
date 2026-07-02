@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { getPatientAppointments, updateAppointmentStatus } from '../../services/api';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import PaymentModal from '../../components/payment/PaymentModal';
@@ -12,11 +12,7 @@ const PatientAppointments = () => {
   const [filter, setFilter] = useState('ALL');
   const [payingAppt, setPayingAppt] = useState(null);
 
-  useEffect(() => {
-    fetchAppointments();
-  }, []);
-
-  const fetchAppointments = async () => {
+  const fetchAppointments = useCallback(async () => {
     try {
       const { data } = await getPatientAppointments();
       setAppointments(data);
@@ -25,7 +21,13 @@ const PatientAppointments = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    // Intentional on-mount load; the fetch setStates asynchronously (after await).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchAppointments();
+  }, [fetchAppointments]);
 
   const handleCancel = async (id) => {
     if (!confirm('Cancel this appointment?')) return;
