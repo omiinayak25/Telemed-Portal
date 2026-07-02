@@ -3,7 +3,7 @@ import { Logger, LogLevel } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { configureApp } from './app.setup';
-import { StructuredLogger } from './common/logging/structured-logger.service';
+import { StructuredLogger } from './shared/logging/structured-logger.service';
 
 async function bootstrap() {
   const logLevel = (process.env.LOG_LEVEL as LogLevel) || 'log';

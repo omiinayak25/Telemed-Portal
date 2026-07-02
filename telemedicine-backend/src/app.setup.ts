@@ -5,9 +5,9 @@ import {
 } from '@nestjs/common';
 import helmet from 'helmet';
 import compression from 'compression';
-import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
-import { TransformInterceptor } from './common/interceptors/transform.interceptor';
-import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
+import { AllExceptionsFilter } from './shared/filters/all-exceptions.filter';
+import { TransformInterceptor } from './shared/interceptors/transform.interceptor';
+import { LoggingInterceptor } from './shared/interceptors/logging.interceptor';
 
 /**
  * Applies all cross-cutting app configuration. Shared by the production
