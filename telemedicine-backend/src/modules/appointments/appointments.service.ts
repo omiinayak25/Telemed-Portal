@@ -8,12 +8,12 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
-import { canTransition } from './appointment-status';
+import { canTransition } from './domain/appointment-status';
+import { isWithinWindow, weekdayOf } from './domain/availability.policy';
 import { AppointmentCreatedEvent } from './domain/events/appointment-created.event';
 import { AppointmentStatusChangedEvent } from './domain/events/appointment-status-changed.event';
 import { DomainException } from '../../shared/errors/domain.exception';
 import { ErrorCode } from '../../shared/errors/error-codes';
-import { WEEK_DAYS } from '../../shared/constants/app.constants';
 import { PaginationQueryDto } from '../../shared/dto/pagination-query.dto';
 import { paginated } from '../../shared/dto/paginated-result';
 import { AuthenticatedUser } from '../../shared/types/authenticated-user';
@@ -240,11 +240,12 @@ export class AppointmentsService {
     date: string,
     time: string,
   ) {
-    const weekday = WEEK_DAYS[(new Date(date).getUTCDay() + 6) % 7]; // Mon=0
     const slot = await this.prisma.availability.findUnique({
-      where: { doctorProfileId_day: { doctorProfileId, day: weekday } },
+      where: {
+        doctorProfileId_day: { doctorProfileId, day: weekdayOf(date) },
+      },
     });
-    if (!slot || time < slot.startTime || time >= slot.endTime) {
+    if (!slot || !isWithinWindow(time, slot.startTime, slot.endTime)) {
       throw new DomainException(
         ErrorCode.SLOT_UNAVAILABLE,
         'The doctor is not available at the selected time',

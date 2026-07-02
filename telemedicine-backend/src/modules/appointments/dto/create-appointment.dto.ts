@@ -6,9 +6,7 @@ import {
   Matches,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-
-/** Canonical zero-padded 24-hour time, e.g. "09:00" — required for correct slot comparison. */
-export const TIME_HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+import { TIME_HHMM } from '../../../shared/constants/app.constants';
 
 export class CreateAppointmentDto {
   @ApiProperty({ example: 'doctor-uuid-here' })

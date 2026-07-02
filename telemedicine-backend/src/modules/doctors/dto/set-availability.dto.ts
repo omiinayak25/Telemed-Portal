@@ -1,7 +1,6 @@
 import { IsIn, Matches } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
-import { WEEK_DAYS } from '../../../shared/constants/app.constants';
-import { TIME_HHMM } from '../../appointments/dto/create-appointment.dto';
+import { TIME_HHMM, WEEK_DAYS } from '../../../shared/constants/app.constants';
 
 export class SetAvailabilityDto {
   @ApiProperty({ example: 'MONDAY', enum: WEEK_DAYS })

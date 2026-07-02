@@ -37,3 +37,7 @@ export const WEEK_DAYS = [
   'SUNDAY',
 ] as const;
 export type WeekDay = (typeof WEEK_DAYS)[number];
+
+/** Canonical zero-padded 24-hour time, e.g. "09:00". Shared by appointment
+ * and availability DTOs so slot comparisons are always lexicographically safe. */
+export const TIME_HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
